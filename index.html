@@ -1661,7 +1661,8 @@ async function redeemCode(c) {
   founder = true; store.set('dg-founder', true); return '';
 }
 /* Grown-ups can tell other parents about the app (behind the grown-up gate). */
-const SHARE_URL = 'https://play.google.com/store/apps/details?id=com.collbusinesssolutions.dinogarden&referrer=utm_source%3Dapp_share%26utm_medium%3Dparent';
+/* From the Android app, share the Play Store page; from the web, share the Dino Garden page (it offers Google Play and, on Apple devices, the web version). */
+const SHARE_URL = NATIVE ? 'https://play.google.com/store/apps/details?id=com.collbusinesssolutions.dinogarden&referrer=utm_source%3Dapp_share%26utm_medium%3Dparent' : 'https://collbusinesssolutions.com/dino-garden/';
 const SHARE_TEXT = 'My little one loves Dino Garden! A calm learning app with a dino who teaches colors, letters, numbers and reading at their own pace. Free to try, no ads:';
 async function shareApp() {
   try {
@@ -10073,6 +10074,19 @@ async function recordPetVoice(btn, done) {
 window.__dinoArt = { PICS, prepPic, picSVG, built };
 
 /* ---------------- boot ---------------- */
+/* Public web version (collbusinesssolutions.com/dino-garden/play/) is for iPad, iPhone and Mac families.
+   Android and other devices are sent to the Google Play app instead. */
+const WEB_PUBLIC = !NATIVE && /\/dino-garden\/play/.test(location.pathname);
+const APPLE = /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent);
+function webGate() {
+  const ov = document.createElement('div'); ov.className = 'voice-ov web-gate';
+  ov.innerHTML = `<div class="voice-panel panel su-panel"><div class="su-hero">🦖</div><div class="vp-title">Dino Garden is on Google Play</div>
+    <div class="vp-sub su-lead">On Android phones and tablets, Dino Garden is an app. Get it free on Google Play: it works offline and keeps your child's progress safe.</div>
+    <a class="vp-done" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="https://play.google.com/store/apps/details?id=com.collbusinesssolutions.dinogarden&referrer=utm_source%3Dweb%26utm_medium%3Dgate">Get it on Google Play</a>
+    <div class="vp-sub">Played here before? <a href="../" style="color:var(--gold)">Get your free code and save your child's progress</a>.</div>
+    <div class="vp-sub">On an iPad or iPhone? Open this page there to play in the browser.</div></div>`;
+  document.body.appendChild(ov);
+}
 /* ---- First launch: a short setup for grown-ups (name, sound, play time, how the grown-up parts work) ---- */
 function parentSetup(onDone) {
   const ov = document.createElement('div'); ov.className = 'voice-ov setup-ov';
@@ -10177,7 +10191,8 @@ function parentSetup(onDone) {
 $('#setBtn').addEventListener('click', () => { sfx.click(); openSettings(); });
 applyName();
 /* First launch only. Families who already played (or named the dino's friend) skip it. */
-if (!store.get('dg-setup', false)) { if (hadPlay || kidName || /[?&](nosetup|dgtest)/.test(location.search)) store.set('dg-setup', true); else setTimeout(() => parentSetup(), 400); }
+if (WEB_PUBLIC && !APPLE) webGate();
+else if (!store.get('dg-setup', false)) { if (hadPlay || kidName || /[?&](nosetup|dgtest)/.test(location.search)) store.set('dg-setup', true); else setTimeout(() => parentSetup(), 400); }
 /* Offline support when hosted as its own site (GitHub Pages etc.); not inside Claude. */
 try {
   /* Android app: the system back button steps back inside the game; it never skips bedtime, rest time or the potty break. */
