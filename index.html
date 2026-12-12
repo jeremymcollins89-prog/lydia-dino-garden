@@ -417,6 +417,7 @@ body:has(#songBtn) .room-star{left:calc(50% + 150px)}
 .pw-plan.best{background:var(--gold);color:var(--plum-deep);border-color:var(--gold);padding-top:20px}
 .pw-tag{position:absolute;top:-11px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:2px 10px;border-radius:999px;background:#ff8fc2;color:#fff;font-size:12px;font-weight:700}
 .pw-fine{font-size:12px;opacity:.7;line-height:1.35;text-align:center}
+.pw-err{color:#ffc2c2;text-align:center}
 .pw-link{font-size:13px;color:var(--cream);opacity:.75;text-align:center}
 @media (max-width:520px){
   .art-tab{height:44px;padding:0 12px;font-size:14px;gap:6px}.art-tab svg{width:22px;height:22px}
@@ -1638,7 +1639,26 @@ const store = { get(k, d) { try { const v = JSON.parse(localStorage.getItem(k));
    ===================================================================== */
 const PLUS = { product: 'dino_garden_plus', plans: ['monthly', 'yearly'], rooms: new Set(['music', 'match', 'nests', 'pet', 'art', 'learn', 'stories']), units: new Set(['colors', 'shapes']), pics: 6, books: 3 };
 let plus = store.get('dg-plus', { on: false, seen: 0 });
-function isPlus() { return !NATIVE || (plus.on && Date.now() - plus.seen < 45 * 864e5); }
+/* Founding families (people who played the free web version) get Plus free for good with a code, redeemable until Feb 1, 2027. */
+const FOUNDER_HASH = '1fd415aded092f632be95fca59ab77b94727fcbf55521a9550c36d2e947b5808', FOUNDER_UNTIL = new Date(2027, 1, 1).getTime();
+let founder = !!store.get('dg-founder', false);
+function isPlus() { return !NATIVE || founder || (plus.on && Date.now() - plus.seen < 45 * 864e5); }
+async function codeHash(c) { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('dino-garden:' + c.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''))); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+async function redeemCode(c) {
+  if (Date.now() >= FOUNDER_UNTIL) return 'This code has expired.';
+  if (await codeHash(c) !== FOUNDER_HASH) return 'That code didn’t work. Check the spelling and try again.';
+  founder = true; store.set('dg-founder', true); return '';
+}
+function codeBox(onDone) {
+  const ov = document.createElement('div'); ov.className = 'voice-ov'; document.body.appendChild(ov);
+  ov.innerHTML = `<div class="voice-panel panel"><div class="vp-title">Have a code?</div><div class="vp-sub">Type your founding family code to unlock everything for free.</div><input class="set-input" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code" placeholder="CODE"><div class="vp-sub pw-err" hidden></div><div class="set-row"><button class="vp-done soft" data-x>Cancel</button><button class="vp-done" data-ok>Unlock</button></div></div>`;
+  const inp = ov.querySelector('input'), err = ov.querySelector('.pw-err'), close = () => ov.remove();
+  const go1 = async () => { const m = await redeemCode(inp.value); if (m) { err.textContent = m; err.hidden = false; restart(inp, 'bad'); return; } close(); if (onDone) onDone(); plusUnlocked(); };
+  ov.querySelector('[data-ok]').addEventListener('click', go1); ov.querySelector('[data-x]').addEventListener('click', close);
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') go1(); });
+  ov.addEventListener('click', e => { if (e.target === ov) close(); });
+  setTimeout(() => { try { inp.focus(); } catch (e) {} }, 50);
+}
 function roomOk(r) { return isPlus() || !r || PLUS.rooms.has(r); }
 function lessonOk(L) { return isPlus() || !L || PLUS.units.has(L.unit); }
 function freePicIds() { const wp = weekPic(); return new Set([wp, ...PICS.filter(q => q !== wp)].slice(0, PLUS.pics).map(q => q.id)); }
@@ -1690,9 +1710,10 @@ function paywall() {
     <ul class="pw-list"><li>🎨 Every coloring picture, plus Bubbles</li><li>🔤 All lessons: letters, numbers, reading, time, Spanish and more</li><li>📚 Every animated story book</li><li>🚀 Marble run, space, hide and seek, sing-along, stickers and photos</li><li>🦖 A dino teacher that adapts to your child</li><li>🎁 New pictures, songs and books every season</li><li>✈️ Works offline, with no ads, ever</li></ul>
     <div class="pw-plans"><div class="pw-wait">Loading prices…</div></div>
     <div class="pw-fine">Paid through Google Play. The subscription renews automatically until you cancel, and you can cancel any time in Google Play. A free trial is charged only if you don't cancel before it ends.</div>
-    <div class="set-row"><button class="vp-done soft" data-restore>Restore purchase</button><button class="vp-done soft" data-x>Not now</button></div>
+    <div class="set-row"><button class="vp-done soft" data-restore>Restore purchase</button><button class="vp-done soft" data-code>Have a code?</button><button class="vp-done soft" data-x>Not now</button></div>
     <a class="pw-link" href="https://collbusinesssolutions.com/dino-garden/privacy.html" target="_blank" rel="noopener">Privacy policy</a></div>`;
   ov.querySelector('[data-x]').addEventListener('click', close);
+  ov.querySelector('[data-code]').addEventListener('click', () => codeBox(close));
   ov.addEventListener('click', e => { if (e.target === ov) close(); });
   const box = ov.querySelector('.pw-plans');
   ov.querySelector('[data-restore]').addEventListener('click', async () => {
@@ -2784,7 +2805,7 @@ function openSettings() {
     ov.innerHTML = `<div class="voice-panel panel">
       <div class="vp-title">Settings</div>
       ${summaryHTML()}
-      ${NATIVE ? `<button class="prog-open" id="sPlus"><span class="emoji">${isPlus() ? '⭐' : '🔓'}</span><span><b>${isPlus() ? 'Dino Garden Plus is on' : 'Unlock everything'}</b><small>${isPlus() ? 'Thank you! Tap to manage your subscription in Google Play.' : 'All rooms, lessons, pictures and books'}</small></span></button>` : ''}
+      ${NATIVE ? `<button class="prog-open" id="sPlus"><span class="emoji">${isPlus() ? '⭐' : '🔓'}</span><span><b>${founder ? 'Founding family: everything unlocked' : isPlus() ? 'Dino Garden Plus is on' : 'Unlock everything'}</b><small>${founder ? 'Thank you for being one of our first families!' : isPlus() ? 'Thank you! Tap to manage your subscription in Google Play.' : 'All rooms, lessons, pictures and books, or enter a code'}</small></span></button>` : ''}
       <button class="prog-open" id="sProgress"><span class="emoji">📈</span><span><b>Learning progress</b><small>What ${esc0(kidName || 'your child')} is strong in and still practicing</small></span></button>
       <div class="set-label">Child’s name</div>
       <input id="kidIn" class="set-input" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Name" aria-label="Child's name">
@@ -2929,7 +2950,7 @@ function openSettings() {
     ki.addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
     $('#sVoice', ov).addEventListener('click', () => { close(); voicePanel(); });
     $('#sProgress', ov).addEventListener('click', () => { sfx.click(); progressView(ov, form); });
-    { const sp = $('#sPlus', ov); if (sp) sp.addEventListener('click', () => { sfx.click(); if (isPlus()) { try { npPlugin().manageSubscriptions(); } catch (e) {} } else { ov.remove(); paywall(); } }); }
+    { const sp = $('#sPlus', ov); if (sp) sp.addEventListener('click', () => { sfx.click(); if (founder) return; if (isPlus()) { try { npPlugin().manageSubscriptions(); } catch (e) {} } else { ov.remove(); paywall(); } }); }
     const pb = $('#sPetNew', ov);
     pb.addEventListener('click', () => { if (!pb.classList.contains('armed')) { pb.classList.add('armed'); pb.textContent = 'Tap again to say goodbye to this pet'; return; } try { localStorage.removeItem('dg-pet'); } catch (e) {} pb.textContent = 'Done! A new egg is waiting.'; pb.classList.remove('armed'); if (current === 'pet') go('pet'); });
     const rb = $('#sReset', ov);
