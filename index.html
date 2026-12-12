@@ -282,6 +282,13 @@ body:has(#songBtn) .room-star{left:calc(50% + 150px)}
 .voice-ov{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(30,12,50,.55);padding:20px}
 .voice-panel{width:min(460px,100%);max-height:86vh;display:flex;flex-direction:column;gap:12px;padding:22px;background:rgba(58,35,99,.92)}
 .vp-title{font-size:26px;font-weight:700}
+.su-panel{gap:12px}
+.su-dots{display:flex;gap:7px;justify-content:center;margin-bottom:2px}.su-dots i{width:9px;height:9px;border-radius:50%;background:rgba(255,247,243,.25)}.su-dots i.past{background:rgba(255,215,110,.55)}.su-dots i.on{background:var(--gold);width:24px;border-radius:9px}
+.su-hero{font-size:64px;text-align:center;line-height:1;margin-top:4px}
+.su-panel .vp-title{text-align:center}.su-lead{text-align:center;font-size:16px}
+.su-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}.su-list li{background:rgba(255,247,243,.1);border-radius:14px;padding:10px 12px;font-size:15px;line-height:1.35}
+.su-cards{display:flex;flex-direction:column;gap:8px}.su-card{display:flex;gap:12px;align-items:flex-start;background:rgba(255,247,243,.1);border-radius:16px;padding:12px}.su-card .emoji{font-size:26px;line-height:1}.su-card b{display:block;font-size:16px}.su-card small{display:block;font-size:14px;opacity:.85;line-height:1.35;margin-top:2px}
+.su-nav{justify-content:center}.su-skip{align-self:center;background:none;color:var(--cream);opacity:.75;font-size:15px;text-decoration:underline;padding:6px 10px}
 .vp-sub{font-size:15px;opacity:.85;line-height:1.3}
 .vp-list{display:flex;flex-direction:column;gap:8px;overflow-y:auto}
 .vp-row{text-align:left;padding:14px 16px;border-radius:16px;background:rgba(255,247,243,.1);border:2px solid rgba(255,247,243,.2);font-size:17px;font-weight:500}
@@ -10058,8 +10065,111 @@ async function recordPetVoice(btn, done) {
 window.__dinoArt = { PICS, prepPic, picSVG, built };
 
 /* ---------------- boot ---------------- */
+/* ---- First launch: a short setup for grown-ups (name, sound, play time, how the grown-up parts work) ---- */
+function parentSetup(onDone) {
+  const ov = document.createElement('div'); ov.className = 'voice-ov setup-ov';
+  document.body.appendChild(ov);
+  let step = 0, gender = store.get('dg-kid-gender', 'girl'), name = kidName;
+  const STEPS = 5;
+  const finish = (play) => {
+    store.set('dg-setup', true);
+    ov.remove(); primeAudio(); applyVol();
+    setTimeout(() => speak(kidName ? `Hi ${kidName}! Welcome to your Dino Garden!` : 'Welcome to Dino Garden!'), 300);
+    if (play === 'plus') setTimeout(paywall, 600);
+    onDone && onDone();
+  };
+  const saveName = () => {
+    const ki = $('#suName', ov); if (!ki) return;
+    name = ki.value.replace(/[^\p{L}\p{M}' -]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14);
+    kidName = name; store.set('dino-kid-name', kidName); applyName();
+  };
+  const dots = () => `<div class="su-dots">${Array.from({ length: STEPS }, (_, i) => `<i class="${i === step ? 'on' : i < step ? 'past' : ''}"></i>`).join('')}</div>`;
+  const nav = (next = 'Next') => `<div class="set-row su-nav">${step ? '<button class="vp-done soft" id="suBack">Back</button>' : ''}<button class="vp-done" id="suNext">${next}</button></div>`;
+  const chipsOn = (sel, v) => $$(sel + ' button', ov).forEach(b => b.classList.toggle('on', String(b.dataset.v) === String(v)));
+  function render() {
+    let h = '';
+    if (step === 0) h = `<div class="su-hero">🦖</div>
+      <div class="vp-title">Welcome to Dino Garden!</div>
+      <div class="vp-sub su-lead">Let’s get things ready for your child. It takes about a minute, and you can change anything later in the grown-up settings.</div>
+      <ul class="su-list"><li>🎨 Colors, shapes, letters, numbers and reading at your child’s own pace</li><li>📚 Read-along stories, coloring, music and a pet to care for</li><li>🔇 No ads, no accounts, and it works offline</li></ul>
+      ${nav('Start setup')}<button class="su-skip" id="suSkip">Skip setup</button>`;
+    else if (step === 1) h = `<div class="vp-title">Who’s playing?</div>
+      <div class="set-label">Child’s first name</div>
+      <input id="suName" class="set-input" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Name (optional)" aria-label="Child's name">
+      <div class="vp-sub" id="suNameNote"></div>
+      <div class="set-label">Your child is a</div>
+      <div class="chips2" id="suKid"><button data-v="girl">Girl</button><button data-v="boy">Boy</button></div>
+      <div class="vp-sub">Used for “big sister” or “big brother” in the stories.</div>
+      ${nav()}`;
+    else if (step === 2) h = `<div class="vp-title">Sound check</div>
+      <div class="vp-sub su-lead">The dino talks a lot, so sound matters. Tap the button and make sure you can hear it.</div>
+      <div class="set-row"><button class="vp-done soft" id="suTest">▶ Play a test sound</button></div>
+      <div class="vol-row"><span>🔊 Volume</span><input type="range" class="vol" id="suVol" min="0" max="1" step="0.05" aria-label="Overall volume"></div>
+      <div class="vp-sub">No sound? Turn up the volume buttons on the side of the device, and check that Bluetooth headphones aren’t connected.</div>
+      <div class="set-toggle"><span>Little bits of Spanish (¡Muy bien! ¡Hola!)</span><button class="switch" id="suEs" role="switch" aria-label="Spanish words"></button></div>
+      ${nav()}`;
+    else if (step === 3) h = `<div class="vp-title">Healthy play time</div>
+      <div class="set-label">Daily play limit</div>
+      <div class="chips2 chips-wrap" id="suLimit"><button data-v="0">No limit</button><button data-v="15">15 min</button><button data-v="20">20 min</button><button data-v="30">30 min</button><button data-v="45">45 min</button><button data-v="60">1 hour</button></div>
+      <div class="vp-sub">When time is up, the dino gets sleepy and says goodnight until tomorrow. A grown-up can always add more time.</div>
+      <div class="set-toggle"><span>Potty reminders every hour of play</span><button class="switch" id="suPotty" role="switch" aria-label="Potty reminder"></button></div>
+      <div class="set-label">Bedtime</div>
+      <div class="vp-sub">The moon on the home screen glows at bedtime for a lullaby and a sleepy story. It starts glowing at:</div>
+      <div class="chips2 chips-wrap" id="suBed">${[1110, 1140, 1170, 1200, 1230].map(m => `<button data-v="${m}">${hhmm(m)}</button>`).join('')}</div>
+      ${nav()}`;
+    else h = `<div class="su-hero">🎉</div>
+      <div class="vp-title">${name ? esc0(name) + '’s Dino Garden is ready!' : 'All set!'}</div>
+      <div class="su-cards">
+        <div class="su-card"><span class="emoji">⚙️</span><span><b>Grown-up settings</b><small>Tap the gear in the corner of the home screen. A quick math question keeps little hands out.</small></span></div>
+        <div class="su-card"><span class="emoji">📈</span><span><b>See what they’re learning</b><small>Settings → Learning progress shows what your child knows and is still practicing.</small></span></div>
+        ${NATIVE && !isPlus() ? `<div class="su-card"><span class="emoji">🔒</span><span><b>Free to play, Plus to unlock more</b><small>Rooms with a lock are part of Dino Garden Plus. Try it free for 7 days, or keep playing the free rooms as long as you like.</small></span></div>` : ''}
+        <div class="su-card"><span class="emoji">💌</span><span><b>Know another parent?</b><small>Share Dino Garden from the settings.</small></span></div>
+      </div>
+      <div class="set-row su-nav"><button class="vp-done soft" id="suBack">Back</button><button class="vp-done" id="suPlay">Start playing!</button></div>
+      ${NATIVE && !isPlus() ? '<button class="su-skip" id="suPlus">Start the free trial</button>' : ''}`;
+    ov.innerHTML = `<div class="voice-panel panel su-panel">${dots()}${h}</div>`;
+    const go2 = d => { if (step === 1) saveName(); step = Math.max(0, Math.min(STEPS - 1, step + d)); render(); sfx.click(); };
+    ov.__back = () => { if (step) go2(-1); };
+    const nx = $('#suNext', ov); if (nx) nx.addEventListener('click', () => { primeAudio(); go2(1); });
+    const bk = $('#suBack', ov); if (bk) bk.addEventListener('click', () => go2(-1));
+    const sk = $('#suSkip', ov); if (sk) sk.addEventListener('click', () => finish());
+    const pl = $('#suPlay', ov); if (pl) pl.addEventListener('click', () => finish());
+    const pp = $('#suPlus', ov); if (pp) pp.addEventListener('click', () => finish('plus'));
+    if (step === 1) {
+      const ki = $('#suName', ov); ki.value = name;
+      const note = () => {
+        const v = ki.value.trim().toLowerCase();
+        if (!v) { $('#suNameNote', ov).textContent = 'Shown on the home screen. You can leave it empty.'; return; }
+        dvLoad(); const known = !!(dv.map && (dv.map['@' + v] || dv.map['@' + v.split(' ')[0]]));
+        $('#suNameNote', ov).textContent = known ? '🦖 The dino knows this name and will say it out loud!' : 'Shown on the home screen. The dino’s voice will skip this name out loud (pick Device voice in settings to hear it).';
+      };
+      ki.addEventListener('input', note); ki.addEventListener('keydown', e => { if (e.key === 'Enter') go2(1); }); note();
+      chipsOn('#suKid', gender);
+      $$('#suKid button', ov).forEach(b => b.addEventListener('click', () => { gender = b.dataset.v; store.set('dg-kid-gender', gender); chipsOn('#suKid', gender); sfx.click(); }));
+    }
+    if (step === 2) {
+      const r = $('#suVol', ov); r.value = vol.all; r.style.setProperty('--p', (vol.all * 100) + '%');
+      r.addEventListener('input', () => { vol.all = +r.value; r.style.setProperty('--p', (r.value * 100) + '%'); store.set('dg-volume', vol); primeAudio(); applyVol(); });
+      $('#suTest', ov).addEventListener('click', () => { primeAudio(); applyVol(); [0, 2, 4, 7].forEach((n, i) => tone(SCALE[n], i * .12, .6, .14)); setTimeout(() => speak(`Hello${nm(' ')}! Roar!`, true), 700); });
+      const es = $('#suEs', ov), syncEs = () => { const on = !!store.get('dg-es', false); es.classList.toggle('on', on); es.setAttribute('aria-checked', on); };
+      es.addEventListener('click', () => { store.set('dg-es', !store.get('dg-es', false)); syncEs(); sfx.click(); }); syncEs();
+    }
+    if (step === 3) {
+      const syncL = () => chipsOn('#suLimit', rest.on ? rest.mins : 0);
+      $$('#suLimit button', ov).forEach(b => b.addEventListener('click', () => { const v = +b.dataset.v; rest.on = v > 0; if (v) { rest.mins = v; rest.mode = 'day'; } restFresh(); syncL(); sfx.click(); }));
+      syncL();
+      const pt = $('#suPotty', ov), syncP = () => { pt.classList.toggle('on', potty.on); pt.setAttribute('aria-checked', potty.on); };
+      pt.addEventListener('click', () => { potty.on = !potty.on; potty.mins = 60; potty.played = 0; savePotty(); syncP(); sfx.click(); }); syncP();
+      chipsOn('#suBed', bed.at);
+      $$('#suBed button', ov).forEach(b => b.addEventListener('click', () => { bed.at = +b.dataset.v; saveBed(); try { bedGlow(); } catch (e) {} chipsOn('#suBed', bed.at); sfx.click(); }));
+    }
+  }
+  render();
+}
 $('#setBtn').addEventListener('click', () => { sfx.click(); openSettings(); });
 applyName();
+/* First launch only. Families who already played (or named the dino's friend) skip it. */
+if (!store.get('dg-setup', false)) { if (hadPlay || kidName || /[?&](nosetup|dgtest)/.test(location.search)) store.set('dg-setup', true); else setTimeout(() => parentSetup(), 400); }
 /* Offline support when hosted as its own site (GitHub Pages etc.); not inside Claude. */
 try {
   /* Android app: the system back button steps back inside the game; it never skips bedtime, rest time or the potty break. */
@@ -10070,6 +10180,7 @@ try {
     if (App) App.addListener('backButton', () => {
       const up = id => { const e = document.getElementById(id); return e && !e.hidden && e.offsetParent !== null; };
       if (up('bedtime') || up('rest') || up('potty') || up('pgame') || up('finale')) return;
+      const so = $('.setup-ov'); if (so) { if (so.__back) so.__back(); return; }
       const ovs = $$('.voice-ov'); if (ovs.length) { ovs[ovs.length - 1].remove(); return; }
       if (!wsheet.hidden) { closeWorld(); return; }
       const back = $$('[aria-label="Back to pictures"],[aria-label="Back to the books"],[aria-label="Back to the path"],[aria-label="Back to pages"]').find(b => b.offsetParent !== null);
