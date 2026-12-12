@@ -2827,6 +2827,7 @@ function openSettings() {
       <div class="vp-title">Settings</div>
       ${summaryHTML()}
       <button class="prog-open" id="sShare"><span class="emoji">💌</span><span><b>Share Dino Garden with a friend</b><small>Send other parents a link by text, email or any app</small></span></button>
+      ${NATIVE ? `<button class="prog-open" id="sRate"><span class="emoji">⭐</span><span><b>Rate Dino Garden</b><small>A quick review on Google Play helps other parents find us</small></span></button>` : ''}
       ${NATIVE ? `<button class="prog-open" id="sPlus"><span class="emoji">${isPlus() ? '⭐' : '🔓'}</span><span><b>${founder ? 'Founding family: everything unlocked' : isPlus() ? 'Dino Garden Plus is on' : 'Unlock everything'}</b><small>${founder ? 'Thank you for being one of our first families!' : isPlus() ? 'Thank you! Tap to manage your subscription in Google Play.' : 'All rooms, lessons, pictures and books, or enter a code'}</small></span></button>` : ''}
       <button class="prog-open" id="sProgress"><span class="emoji">📈</span><span><b>Learning progress</b><small>What ${esc0(kidName || 'your child')} is strong in and still practicing</small></span></button>
       <div class="set-label">Child’s name</div>
@@ -2973,6 +2974,7 @@ function openSettings() {
     $('#sVoice', ov).addEventListener('click', () => { close(); voicePanel(); });
     $('#sProgress', ov).addEventListener('click', () => { sfx.click(); progressView(ov, form); });
     $('#sShare', ov).addEventListener('click', () => { sfx.click(); shareApp(); });
+    { const sr = $('#sRate', ov); if (sr) sr.addEventListener('click', () => { sfx.click(); try { location.href = 'market://details?id=com.collbusinesssolutions.dinogarden'; } catch (e) {} }); }
     { const sp = $('#sPlus', ov); if (sp) sp.addEventListener('click', () => { sfx.click(); if (founder) return; if (isPlus()) { try { npPlugin().manageSubscriptions(); } catch (e) {} } else { ov.remove(); paywall(); } }); }
     const pb = $('#sPetNew', ov);
     pb.addEventListener('click', () => { if (!pb.classList.contains('armed')) { pb.classList.add('armed'); pb.textContent = 'Tap again to say goodbye to this pet'; return; } try { localStorage.removeItem('dg-pet'); } catch (e) {} pb.textContent = 'Done! A new egg is waiting.'; pb.classList.remove('armed'); if (current === 'pet') go('pet'); });
