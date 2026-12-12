@@ -1649,6 +1649,16 @@ async function redeemCode(c) {
   if (await codeHash(c) !== FOUNDER_HASH) return 'That code didn’t work. Check the spelling and try again.';
   founder = true; store.set('dg-founder', true); return '';
 }
+/* Grown-ups can tell other parents about the app (behind the grown-up gate). */
+const SHARE_URL = 'https://play.google.com/store/apps/details?id=com.collbusinesssolutions.dinogarden&referrer=utm_source%3Dapp_share%26utm_medium%3Dparent';
+const SHARE_TEXT = 'My little one loves Dino Garden! A calm learning app with a dino who teaches colors, letters, numbers and reading at their own pace. Free to try, no ads:';
+async function shareApp() {
+  try {
+    if (NATIVE && window.Capacitor.Plugins.Share) { await window.Capacitor.Plugins.Share.share({ title: 'Dino Garden', text: SHARE_TEXT, url: SHARE_URL, dialogTitle: 'Share Dino Garden' }); return; }
+    if (navigator.share) { await navigator.share({ title: 'Dino Garden', text: SHARE_TEXT, url: SHARE_URL }); return; }
+    await navigator.clipboard.writeText(SHARE_TEXT + ' ' + SHARE_URL); sfx.chime();
+  } catch (e) {}
+}
 function codeBox(onDone) {
   const ov = document.createElement('div'); ov.className = 'voice-ov'; document.body.appendChild(ov);
   ov.innerHTML = `<div class="voice-panel panel"><div class="vp-title">Have a code?</div><div class="vp-sub">Type your founding family code to unlock everything for free.</div><input class="set-input" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code" placeholder="CODE"><div class="vp-sub pw-err" hidden></div><div class="set-row"><button class="vp-done soft" data-x>Cancel</button><button class="vp-done" data-ok>Unlock</button></div></div>`;
@@ -2805,6 +2815,7 @@ function openSettings() {
     ov.innerHTML = `<div class="voice-panel panel">
       <div class="vp-title">Settings</div>
       ${summaryHTML()}
+      <button class="prog-open" id="sShare"><span class="emoji">💌</span><span><b>Share Dino Garden with a friend</b><small>Send other parents a link by text, email or any app</small></span></button>
       ${NATIVE ? `<button class="prog-open" id="sPlus"><span class="emoji">${isPlus() ? '⭐' : '🔓'}</span><span><b>${founder ? 'Founding family: everything unlocked' : isPlus() ? 'Dino Garden Plus is on' : 'Unlock everything'}</b><small>${founder ? 'Thank you for being one of our first families!' : isPlus() ? 'Thank you! Tap to manage your subscription in Google Play.' : 'All rooms, lessons, pictures and books, or enter a code'}</small></span></button>` : ''}
       <button class="prog-open" id="sProgress"><span class="emoji">📈</span><span><b>Learning progress</b><small>What ${esc0(kidName || 'your child')} is strong in and still practicing</small></span></button>
       <div class="set-label">Child’s name</div>
@@ -2950,6 +2961,7 @@ function openSettings() {
     ki.addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
     $('#sVoice', ov).addEventListener('click', () => { close(); voicePanel(); });
     $('#sProgress', ov).addEventListener('click', () => { sfx.click(); progressView(ov, form); });
+    $('#sShare', ov).addEventListener('click', () => { sfx.click(); shareApp(); });
     { const sp = $('#sPlus', ov); if (sp) sp.addEventListener('click', () => { sfx.click(); if (founder) return; if (isPlus()) { try { npPlugin().manageSubscriptions(); } catch (e) {} } else { ov.remove(); paywall(); } }); }
     const pb = $('#sPetNew', ov);
     pb.addEventListener('click', () => { if (!pb.classList.contains('armed')) { pb.classList.add('armed'); pb.textContent = 'Tap again to say goodbye to this pet'; return; } try { localStorage.removeItem('dg-pet'); } catch (e) {} pb.textContent = 'Done! A new egg is waiting.'; pb.classList.remove('armed'); if (current === 'pet') go('pet'); });
