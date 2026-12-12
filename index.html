@@ -1651,9 +1651,13 @@ const FOUNDER_HASH = '1fd415aded092f632be95fca59ab77b94727fcbf55521a9550c36d2e94
 let founder = !!store.get('dg-founder', false);
 function isPlus() { return !NATIVE || founder || (plus.on && Date.now() - plus.seen < 45 * 864e5); }
 async function codeHash(c) { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('dino-garden:' + c.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''))); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+/* App reviewers get their own code that never expires (given only in Play Console's sign-in details). */
+const REVIEW_HASH = 'ce510a7a8c100af544d8fd71f1bf755dfb12e602020739639177b6d20a1d1ffc';
 async function redeemCode(c) {
+  const hc = await codeHash(c);
+  if (hc === REVIEW_HASH) { founder = true; store.set('dg-founder', true); return ''; }
   if (Date.now() >= FOUNDER_UNTIL) return 'This code has expired.';
-  if (await codeHash(c) !== FOUNDER_HASH) return 'That code didn’t work. Check the spelling and try again.';
+  if (hc !== FOUNDER_HASH) return 'That code didn’t work. Check the spelling and try again.';
   founder = true; store.set('dg-founder', true); return '';
 }
 /* Grown-ups can tell other parents about the app (behind the grown-up gate). */
