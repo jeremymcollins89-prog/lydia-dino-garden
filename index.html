@@ -2126,8 +2126,10 @@ function readBackup(file, cb) {
 }
 function applyBackup(j) {
   try {
-    Object.keys(localStorage).filter(k => /^(dg-|dino-)/.test(k)).forEach(k => localStorage.removeItem(k));
-    Object.entries(j.data).forEach(([k, v]) => { k = oldKey(k); if (/^(dg-|dino-)/.test(k) && typeof v === 'string') localStorage.setItem(k, v); });
+    /* Purchases and the founding-family unlock belong to this device, not the backup: keep them. */
+    const KEEP = ['dg-founder', 'dg-plus'];
+    Object.keys(localStorage).filter(k => /^(dg-|dino-)/.test(k) && !KEEP.includes(k)).forEach(k => localStorage.removeItem(k));
+    Object.entries(j.data).forEach(([k, v]) => { k = oldKey(k); if (/^(dg-|dino-)/.test(k) && !KEEP.includes(k) && typeof v === 'string') localStorage.setItem(k, v); });
   } catch (e) {}
   location.reload();
 }
